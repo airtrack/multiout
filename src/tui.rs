@@ -13,7 +13,7 @@ use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Style, Stylize},
     text::{Line, Span},
-    widgets::{Block, Borders, Paragraph},
+    widgets::{Block, Borders, Paragraph, Wrap},
     Frame, Terminal,
 };
 use anyhow::Context as _;
@@ -259,7 +259,8 @@ fn render_buffer_content(frame: &mut Frame, buffer: &Arc<Mutex<RingBuffer>>, are
         vec![Line::from("...")]
     };
 
-    frame.render_widget(Paragraph::new(lines), area);
+    let para = Paragraph::new(lines).wrap(Wrap { trim: false });
+    frame.render_widget(para, area);
 }
 
 fn render_help(frame: &mut Frame, app: &App, area: Rect) {
