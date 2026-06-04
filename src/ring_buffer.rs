@@ -51,8 +51,12 @@ impl RingBuffer {
         self.lines.iter().skip(start).take(end.saturating_sub(start)).cloned().collect()
     }
 
-    pub fn scroll_up(&mut self, amount: usize) {
-        let max_offset = self.lines.len().saturating_sub(1);
+    pub fn scroll_up(&mut self, amount: usize, viewport_height: usize) {
+        let total = self.lines.len();
+        if total <= viewport_height {
+            return;
+        }
+        let max_offset = total - viewport_height;
         self.scroll_offset = (self.scroll_offset + amount).min(max_offset);
     }
 
@@ -110,7 +114,7 @@ mod tests {
         for i in 0..5 {
             buf.push(i.to_string());
         }
-        buf.scroll_up(2);
+        buf.scroll_up(2, 2);
         let visible = buf.visible_lines(2);
         assert_eq!(visible, vec!["1", "2"]);
     }
@@ -121,10 +125,10 @@ mod tests {
         for i in 0..5 {
             buf.push(i.to_string());
         }
-        buf.scroll_up(4);
+        buf.scroll_up(4, 2);
         buf.scroll_down(2);
         let visible = buf.visible_lines(2);
-        assert_eq!(visible, vec!["1", "2"]);
+        assert_eq!(visible, vec!["2", "3"]);
     }
 
     #[test]
@@ -133,7 +137,7 @@ mod tests {
         for i in 0..5 {
             buf.push(i.to_string());
         }
-        buf.scroll_up(10);
+        buf.scroll_up(10, 2);
         buf.scroll_to_bottom();
         assert_eq!(buf.scroll_offset, 0);
     }
@@ -151,7 +155,32 @@ mod tests {
             buf.push(i.to_string());
         }
         assert_eq!(buf.scroll_offset, 0);
-        buf.scroll_up(5);
+        buf.scroll_up(5, 2);
+        assert_eq!(buf.scroll_offset, 1);
+    }
+
+    #[test]
+    fn test_cannot_scroll_past_viewport() {
+        let mut buf = RingBuffer::new(10);
+        for i in 0..3 {
+            buf.push(i.to_string());
+        }
+        // Buffer fits in viewport: scroll is a no-op.
+        buf.scroll_up(10, 5);
+        assert_eq!(buf.scroll_offset, 0);
+    }
+
+    #[test]
+    fn test_scroll_clamp_at_viewport_boundary() {
+        let mut buf = RingBuffer::new(10);
+        for i in 0..5 {
+            buf.push(i.to_string());
+        }
+        // viewport=3, max_offset=5-3=2. Scroll past limit.
+        buf.scroll_up(10, 3);
         assert_eq!(buf.scroll_offset, 2);
+        let visible = buf.visible_lines(3);
+        // Should show oldest 3 lines: "0", "1", "2"
+        assert_eq!(visible, vec!["0", "1", "2"]);
     }
 }

@@ -134,19 +134,38 @@ fn run_loop(
     Ok(())
 }
 
-fn scroll_mouse_pane(app: &mut App, amount: usize, dir: ScrollDir, row: u16) {
-    let pane = if app.mode == Mode::Split && row >= app.lower_area.y {
+fn pane_at(app: &App, row: u16) -> Pane {
+    if app.mode == Mode::Split && row >= app.lower_area.y {
         Pane::Lower
     } else {
         Pane::Upper
+    }
+}
+
+fn pane_viewport_height(app: &App, pane: Pane) -> usize {
+    let area = if app.mode == Mode::FullScreen {
+        app.upper_area
+    } else {
+        match pane {
+            Pane::Upper => app.upper_area,
+            Pane::Lower => app.lower_area,
+        }
     };
+    // Split mode panes have a 1-line label, subtract it for the content area.
+    let label = if app.mode == Mode::Split { 1 } else { 0 };
+    area.height.saturating_sub(label) as usize
+}
+
+fn scroll_mouse_pane(app: &mut App, amount: usize, dir: ScrollDir, row: u16) {
+    let pane = pane_at(app, row);
+    let vh = pane_viewport_height(app, pane);
     let buf = match pane {
         Pane::Upper => &app.upper_buffer,
         Pane::Lower => &app.lower_buffer,
     };
     if let Ok(mut buf) = buf.try_lock() {
         match dir {
-            ScrollDir::Up => buf.scroll_up(amount),
+            ScrollDir::Up => buf.scroll_up(amount, vh),
             ScrollDir::Down => buf.scroll_down(amount),
         }
     }
@@ -176,9 +195,10 @@ fn handle_key(app: &mut App, code: KeyCode) {
 }
 
 fn scroll_active(app: &mut App, amount: usize, dir: ScrollDir) {
+    let vh = pane_viewport_height(app, app.active_pane);
     if let Ok(mut buf) = app.active_buffer().try_lock() {
         match dir {
-            ScrollDir::Up => buf.scroll_up(amount),
+            ScrollDir::Up => buf.scroll_up(amount, vh),
             ScrollDir::Down => buf.scroll_down(amount),
         }
     }
