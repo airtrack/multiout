@@ -1,18 +1,22 @@
-mod ring_buffer;
 mod app;
+mod ring_buffer;
 mod tui;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use clap::Parser;
-use tokio::sync::{broadcast, Mutex};
+use tokio::sync::{Mutex, broadcast};
 
-use crate::app::{App, Mode, spawn_stdin_reader, spawn_processor};
+use crate::app::{App, Mode, spawn_processor, spawn_stdin_reader};
 use crate::ring_buffer::RingBuffer;
 
 #[derive(Parser, Debug)]
-#[command(name = "multiout", version, about = "Split stdin into two TUI panes with optional filters")]
+#[command(
+    name = "multiout",
+    version,
+    about = "Split stdin into two TUI panes with optional filters"
+)]
 struct Cli {
     /// Lower pane filter (shell pipe chain via sh -c)
     #[arg()]
@@ -52,7 +56,11 @@ fn make_label(name: &str, filter: Option<&str>) -> String {
 
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
-    let mode = if cli.is_fullscreen() { Mode::FullScreen } else { Mode::Split };
+    let mode = if cli.is_fullscreen() {
+        Mode::FullScreen
+    } else {
+        Mode::Split
+    };
 
     let upper_buffer = Arc::new(Mutex::new(RingBuffer::default()));
     let lower_buffer = Arc::new(Mutex::new(RingBuffer::default()));

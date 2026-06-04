@@ -7,15 +7,15 @@ use anyhow::Context as _;
 use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers, MouseEventKind};
 use crossterm::execute;
 use crossterm::terminal::{
-    disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
+    EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
 };
 use ratatui::{
+    Frame, Terminal,
     backend::CrosstermBackend,
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style, Stylize},
     text::{Line, Span},
     widgets::{Paragraph, Wrap},
-    Frame, Terminal,
 };
 use tokio::sync::Mutex;
 
@@ -51,11 +51,21 @@ pub fn run_tui(
     check_tty()?;
     enable_raw_mode()?;
     let mut stdout = stdout();
-    execute!(stdout, EnterAlternateScreen, crossterm::event::EnableMouseCapture)?;
+    execute!(
+        stdout,
+        EnterAlternateScreen,
+        crossterm::event::EnableMouseCapture
+    )?;
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
-    let result = run_loop(&mut terminal, &mut app, stdin_done, upper_error, lower_error);
+    let result = run_loop(
+        &mut terminal,
+        &mut app,
+        stdin_done,
+        upper_error,
+        lower_error,
+    );
 
     execute!(io::stdout(), crossterm::event::DisableMouseCapture)?;
     disable_raw_mode()?;
@@ -102,23 +112,17 @@ fn run_loop(
 
         if let Some(event) = event {
             match event {
-                Event::Key(key) if key.kind == KeyEventKind::Press => {
-                    match key.code {
-                        KeyCode::Char('q') | KeyCode::Esc => break,
-                        KeyCode::Char('c')
-                            if key.modifiers.contains(KeyModifiers::CONTROL) =>
-                        {
-                            break
-                        }
-                        KeyCode::Tab
-                        | KeyCode::Up
-                        | KeyCode::Down
-                        | KeyCode::PageUp
-                        | KeyCode::PageDown
-                        | KeyCode::End => handle_key(app, key.code),
-                        _ => {}
-                    }
-                }
+                Event::Key(key) if key.kind == KeyEventKind::Press => match key.code {
+                    KeyCode::Char('q') | KeyCode::Esc => break,
+                    KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => break,
+                    KeyCode::Tab
+                    | KeyCode::Up
+                    | KeyCode::Down
+                    | KeyCode::PageUp
+                    | KeyCode::PageDown
+                    | KeyCode::End => handle_key(app, key.code),
+                    _ => {}
+                },
                 Event::Mouse(mouse) => match mouse.kind {
                     MouseEventKind::ScrollDown => {
                         scroll_mouse_pane(app, 3, ScrollDir::Down, mouse.row);
@@ -238,11 +242,11 @@ fn render_split(frame: &mut Frame, app: &mut App) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(1),       // title
-            Constraint::Ratio(1, 2),     // upper pane
-            Constraint::Length(1),       // separator
-            Constraint::Ratio(1, 2),     // lower pane
-            Constraint::Length(1),       // help
+            Constraint::Length(1),   // title
+            Constraint::Ratio(1, 2), // upper pane
+            Constraint::Length(1),   // separator
+            Constraint::Ratio(1, 2), // lower pane
+            Constraint::Length(1),   // help
         ])
         .split(area);
 
@@ -291,13 +295,10 @@ fn render_pane(frame: &mut Frame, app: &mut App, area: Rect, pane: Pane) {
     };
 
     let line_count = buf.try_lock().map(|b| b.len()).unwrap_or(0);
-    let label_span = Span::styled(
-        format!(" {label}  ({line_count} lines)"),
-        highlight,
-    );
+    let label_span = Span::styled(format!(" {label}  ({line_count} lines)"), highlight);
     frame.render_widget(Paragraph::new(Line::from(label_span)), area);
 
-    if let Some(ref err) = error {
+    if let Some(err) = error {
         let text: Vec<Line> = err
             .lines()
             .map(|l| Line::from(Span::styled(l.to_string(), Style::new().red())))

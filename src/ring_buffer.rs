@@ -55,7 +55,12 @@ impl RingBuffer {
         let start = start.min(total);
         let end = total.saturating_sub(offset);
         let end = end.min(total);
-        self.lines.iter().skip(start).take(end.saturating_sub(start)).cloned().collect()
+        self.lines
+            .iter()
+            .skip(start)
+            .take(end.saturating_sub(start))
+            .cloned()
+            .collect()
     }
 
     pub fn scroll_up(&mut self, amount: usize, viewport_height: usize) {

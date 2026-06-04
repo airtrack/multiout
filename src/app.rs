@@ -3,7 +3,7 @@ use std::sync::Arc;
 use ratatui::layout::Rect;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
-use tokio::sync::{broadcast, Mutex};
+use tokio::sync::{Mutex, broadcast};
 
 use crate::ring_buffer::RingBuffer;
 
