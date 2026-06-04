@@ -45,8 +45,8 @@ fn check_tty() -> anyhow::Result<()> {
 pub fn run_tui(
     mut app: App,
     stdin_done: Arc<AtomicBool>,
-    upper_error: Arc<Mutex<Option<String>>>,
-    lower_error: Arc<Mutex<Option<String>>>,
+    upper_error_slot: Arc<Mutex<Option<String>>>,
+    lower_error_slot: Arc<Mutex<Option<String>>>,
 ) -> anyhow::Result<()> {
     check_tty()?;
     enable_raw_mode()?;
@@ -63,8 +63,8 @@ pub fn run_tui(
         &mut terminal,
         &mut app,
         stdin_done,
-        upper_error,
-        lower_error,
+        upper_error_slot,
+        lower_error_slot,
     );
 
     execute!(io::stdout(), crossterm::event::DisableMouseCapture)?;
@@ -78,15 +78,15 @@ fn run_loop(
     terminal: &mut Terminal<impl ratatui::backend::Backend>,
     app: &mut App,
     stdin_done: Arc<AtomicBool>,
-    upper_error: Arc<Mutex<Option<String>>>,
-    lower_error: Arc<Mutex<Option<String>>>,
+    upper_error_slot: Arc<Mutex<Option<String>>>,
+    lower_error_slot: Arc<Mutex<Option<String>>>,
 ) -> anyhow::Result<()> {
     loop {
         app.stdin_done = stdin_done.load(Ordering::SeqCst);
-        if let Ok(err) = upper_error.try_lock() {
+        if let Ok(err) = upper_error_slot.try_lock() {
             app.upper_error = err.clone();
         }
-        if let Ok(err) = lower_error.try_lock() {
+        if let Ok(err) = lower_error_slot.try_lock() {
             app.lower_error = err.clone();
         }
 
@@ -148,14 +148,10 @@ fn pane_at(app: &App, row: u16) -> Pane {
     }
 }
 
-fn pane_viewport_height(app: &App, pane: Pane) -> usize {
-    let area = if app.mode == Mode::FullScreen {
-        app.upper_area
-    } else {
-        match pane {
-            Pane::Upper => app.upper_area,
-            Pane::Lower => app.lower_area,
-        }
+fn pane_viewport_height(app: &App) -> usize {
+    let area = match app.active_pane {
+        Pane::Upper => app.upper_area,
+        Pane::Lower => app.lower_area,
     };
     // Split mode panes have a 1-line label, subtract it for the content area.
     let label = if app.mode == Mode::Split { 1 } else { 0 };
@@ -164,7 +160,11 @@ fn pane_viewport_height(app: &App, pane: Pane) -> usize {
 
 fn scroll_mouse_pane(app: &mut App, amount: usize, dir: ScrollDir, row: u16) {
     let pane = pane_at(app, row);
-    let vh = pane_viewport_height(app, pane);
+    let area = match pane {
+        Pane::Upper => app.upper_area,
+        Pane::Lower => app.lower_area,
+    };
+    let vh = area.height.saturating_sub(1) as usize;
     let buf = match pane {
         Pane::Upper => &app.upper_buffer,
         Pane::Lower => &app.lower_buffer,
@@ -201,7 +201,7 @@ fn handle_key(app: &mut App, code: KeyCode) {
 }
 
 fn scroll_active(app: &mut App, amount: usize, dir: ScrollDir) {
-    let vh = pane_viewport_height(app, app.active_pane);
+    let vh = pane_viewport_height(app);
     if let Ok(mut buf) = app.active_buffer().try_lock() {
         match dir {
             ScrollDir::Up => buf.scroll_up(amount, vh),

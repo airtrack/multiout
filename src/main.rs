@@ -82,7 +82,7 @@ fn main() -> anyhow::Result<()> {
     let upper_filt = cli.upper().map(String::from);
     let lower_filt = cli.lower().map(String::from);
 
-    std::thread::spawn(move || {
+    let _bg = std::thread::spawn(move || {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
