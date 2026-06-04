@@ -1,5 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
 use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
@@ -12,6 +14,11 @@ use tokio::sync::Mutex;
 
 use crate::app::{App, Mode, Pane};
 use crate::ring_buffer::RingBuffer;
+
+enum ScrollDir {
+    Up,
+    Down,
+}
 
 pub fn run_tui(
     mut app: App,
@@ -33,7 +40,6 @@ fn run_loop(
     lower_error: Arc<Mutex<Option<String>>>,
 ) -> anyhow::Result<()> {
     loop {
-        // Sync shared state from background async tasks
         app.stdin_done = stdin_done.load(Ordering::SeqCst);
         if let Ok(err) = upper_error.try_lock() {
             app.upper_error = err.clone();
@@ -45,11 +51,9 @@ fn run_loop(
         terminal.draw(|f| render(f, app))?;
 
         let event = if app.stdin_done {
-            // Blocking read — wait for quit key after completion
             Some(crossterm::event::read()?)
         } else {
-            // Poll — keep rendering frames while stdin is active
-            if crossterm::event::poll(std::time::Duration::from_millis(50))? {
+            if crossterm::event::poll(Duration::from_millis(50))? {
                 Some(crossterm::event::read()?)
             } else {
                 None
@@ -93,10 +97,10 @@ fn handle_key(app: &mut App, code: KeyCode) {
                 };
             }
         }
-        KeyCode::Up => scroll_active(app, 1, true),
-        KeyCode::Down => scroll_active(app, 1, false),
-        KeyCode::PageUp => scroll_active(app, 10, true),
-        KeyCode::PageDown => scroll_active(app, 10, false),
+        KeyCode::Up => scroll_active(app, 1, ScrollDir::Up),
+        KeyCode::Down => scroll_active(app, 1, ScrollDir::Down),
+        KeyCode::PageUp => scroll_active(app, 10, ScrollDir::Up),
+        KeyCode::PageDown => scroll_active(app, 10, ScrollDir::Down),
         KeyCode::End => {
             if let Ok(mut buf) = app.active_buffer().try_lock() {
                 buf.scroll_to_bottom();
@@ -106,12 +110,11 @@ fn handle_key(app: &mut App, code: KeyCode) {
     }
 }
 
-fn scroll_active(app: &mut App, amount: usize, up: bool) {
+fn scroll_active(app: &mut App, amount: usize, dir: ScrollDir) {
     if let Ok(mut buf) = app.active_buffer().try_lock() {
-        if up {
-            buf.scroll_up(amount);
-        } else {
-            buf.scroll_down(amount);
+        match dir {
+            ScrollDir::Up => buf.scroll_up(amount),
+            ScrollDir::Down => buf.scroll_down(amount),
         }
     }
 }
@@ -141,7 +144,7 @@ fn render_fullscreen(frame: &mut Frame, app: &mut App) {
     let inner = block.inner(chunks[1]);
     frame.render_widget(block, chunks[1]);
 
-    render_buffer_content(frame, &app.upper_buffer, &app.upper_error, inner);
+    render_buffer_content(frame, &app.upper_buffer, inner);
 
     render_help(frame, app, chunks[2]);
 }
@@ -205,16 +208,11 @@ fn render_pane(frame: &mut Frame, app: &mut App, area: Rect, pane: Pane) {
             .collect();
         frame.render_widget(Paragraph::new(text), inner);
     } else {
-        render_buffer_content(frame, buf, &None::<String>, inner);
+        render_buffer_content(frame, buf, inner);
     }
 }
 
-fn render_buffer_content(
-    frame: &mut Frame,
-    buffer: &Arc<Mutex<RingBuffer>>,
-    _error: &Option<String>,
-    area: Rect,
-) {
+fn render_buffer_content(frame: &mut Frame, buffer: &Arc<Mutex<RingBuffer>>, area: Rect) {
     let lines: Vec<Line> = if let Ok(buf) = buffer.try_lock() {
         let h = area.height as usize;
         buf.visible_lines(h).into_iter().map(Line::from).collect()

@@ -4,6 +4,7 @@ mod tui;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+
 use clap::Parser;
 use tokio::sync::{broadcast, Mutex};
 
@@ -64,7 +65,6 @@ fn main() -> anyhow::Result<()> {
 
     let stdin_done = Arc::new(AtomicBool::new(false));
 
-    // Launch background tokio thread for async I/O
     let stdin_done_bg = stdin_done.clone();
     let upper_buf_bg = upper_buffer.clone();
     let lower_buf_bg = lower_buffer.clone();
@@ -106,7 +106,7 @@ fn main() -> anyhow::Result<()> {
             }
 
             spawn_stdin_reader(tx).await.ok();
-            // Let filter processors flush remaining output
+            // Give filter subprocesses time to flush remaining output after stdin closes.
             tokio::time::sleep(std::time::Duration::from_millis(300)).await;
             stdin_done_bg.store(true, Ordering::SeqCst);
         });

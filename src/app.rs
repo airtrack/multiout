@@ -1,5 +1,9 @@
 use std::sync::Arc;
+
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::process::Command;
 use tokio::sync::{broadcast, Mutex};
+
 use crate::ring_buffer::RingBuffer;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -57,7 +61,6 @@ impl App {
 
 pub fn spawn_stdin_reader(tx: broadcast::Sender<String>) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
-        use tokio::io::{AsyncBufReadExt, BufReader};
         let stdin = tokio::io::stdin();
         let mut reader = BufReader::new(stdin).lines();
         while let Ok(Some(line)) = reader.next_line().await {
@@ -103,9 +106,6 @@ async fn run_filter(
     filter: String,
     error_slot: Arc<Mutex<Option<String>>>,
 ) {
-    use tokio::process::Command;
-    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-
     let mut child = match Command::new("sh")
         .arg("-c")
         .arg(&filter)
@@ -126,7 +126,6 @@ async fn run_filter(
     let child_stdout = child.stdout.take().expect("stdout piped");
     let child_stderr = child.stderr.take().expect("stderr piped");
 
-    // Feed lines from broadcast into child stdin
     let feed = tokio::spawn(async move {
         loop {
             match rx.recv().await {
@@ -142,7 +141,6 @@ async fn run_filter(
         }
     });
 
-    // Read child stdout into ring buffer
     let stdout_task = {
         let buf = buffer.clone();
         tokio::spawn(async move {
@@ -153,7 +151,6 @@ async fn run_filter(
         })
     };
 
-    // Capture stderr
     let stderr_task = tokio::spawn(async move {
         let mut reader = BufReader::new(child_stderr).lines();
         let mut errors = Vec::new();
