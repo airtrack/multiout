@@ -25,6 +25,11 @@ impl RingBuffer {
             }
         }
         self.lines.push_back(line);
+        // When the user has scrolled up, pin the view to the same content by
+        // increasing the offset to compensate for the new line at the bottom.
+        if self.scroll_offset > 0 {
+            self.scroll_offset += 1;
+        }
     }
 
     #[allow(dead_code)]
@@ -44,9 +49,11 @@ impl RingBuffer {
             return vec![];
         }
         let total = self.lines.len();
-        let start = total.saturating_sub(self.scroll_offset + height);
+        // Safety clamp: never let the offset push the viewport empty.
+        let offset = self.scroll_offset.min(total.saturating_sub(1));
+        let start = total.saturating_sub(offset + height);
         let start = start.min(total);
-        let end = total.saturating_sub(self.scroll_offset);
+        let end = total.saturating_sub(offset);
         let end = end.min(total);
         self.lines.iter().skip(start).take(end.saturating_sub(start)).cloned().collect()
     }
@@ -180,7 +187,34 @@ mod tests {
         buf.scroll_up(10, 3);
         assert_eq!(buf.scroll_offset, 2);
         let visible = buf.visible_lines(3);
-        // Should show oldest 3 lines: "0", "1", "2"
         assert_eq!(visible, vec!["0", "1", "2"]);
+    }
+
+    #[test]
+    fn test_scroll_pinned_on_push() {
+        let mut buf = RingBuffer::new(100);
+        for i in 0..10 {
+            buf.push(i.to_string());
+        }
+        buf.scroll_up(3, 4);
+        assert_eq!(buf.scroll_offset, 3);
+
+        // New data arrives — offset should increase to keep same content visible.
+        buf.push("10".into());
+        assert_eq!(buf.scroll_offset, 4);
+        let visible = buf.visible_lines(4);
+        assert_eq!(visible, vec!["3", "4", "5", "6"]);
+    }
+
+    #[test]
+    fn test_autofollow_when_at_bottom() {
+        let mut buf = RingBuffer::new(100);
+        for i in 0..5 {
+            buf.push(i.to_string());
+        }
+        // At bottom (offset=0), new data should stay at 0.
+        assert_eq!(buf.scroll_offset, 0);
+        buf.push("5".into());
+        assert_eq!(buf.scroll_offset, 0);
     }
 }
