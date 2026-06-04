@@ -16,6 +16,7 @@ use ratatui::{
     widgets::{Block, Borders, Paragraph},
     Frame, Terminal,
 };
+use anyhow::Context as _;
 use tokio::sync::Mutex;
 
 use crate::app::{App, Mode, Pane};
@@ -26,12 +27,28 @@ enum ScrollDir {
     Down,
 }
 
+fn check_tty() -> anyhow::Result<()> {
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open("/dev/tty")
+        .map(|_| ())
+        .map_err(|e| {
+            anyhow::anyhow!(
+                "cannot access terminal (/dev/tty): {e}\n\
+                 multiout requires a real terminal for TUI output. \
+                 Make sure you are running from an interactive terminal session."
+            )
+        })
+}
+
 pub fn run_tui(
     mut app: App,
     stdin_done: Arc<AtomicBool>,
     upper_error: Arc<Mutex<Option<String>>>,
     lower_error: Arc<Mutex<Option<String>>>,
 ) -> anyhow::Result<()> {
+    check_tty()?;
     enable_raw_mode()?;
     let mut stdout = stdout();
     execute!(stdout, EnterAlternateScreen)?;
@@ -65,10 +82,18 @@ fn run_loop(
         terminal.draw(|f| render(f, app))?;
 
         let event = if app.stdin_done {
-            Some(crossterm::event::read()?)
+            Some(
+                crossterm::event::read()
+                    .context("failed to read terminal input — is /dev/tty accessible?")?,
+            )
         } else {
-            if crossterm::event::poll(Duration::from_millis(50))? {
-                Some(crossterm::event::read()?)
+            if crossterm::event::poll(Duration::from_millis(50))
+                .context("failed to poll terminal events — is /dev/tty accessible?")?
+            {
+                Some(
+                    crossterm::event::read()
+                        .context("failed to read terminal input — is /dev/tty accessible?")?,
+                )
             } else {
                 None
             }
