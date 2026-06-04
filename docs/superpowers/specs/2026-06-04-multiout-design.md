@@ -71,25 +71,22 @@ If a filter subprocess fails (non-zero exit or stderr output):
 ## TUI Layout
 
 ```
-┌─────────────────────────────────────────────────┐
-│  multiout   [Running: <source command>]          │ ← title bar
-├─────────────────────────────────────────────────┤
-│  Upper: (filter or "raw")             lines: N   │ ← pane header
-│                                                   │
-│  2024-01-15 10:23:45 INFO  Server started        │
-│  2024-01-15 10:23:46 INFO  Listening on :8080    │
-│  ...                                             │
-│                                                   │
-├─────────────────────────────────────────────────┤ ← fixed 50/50 split (v1)
-│  Lower: grep ERROR                    lines: M   │ ← pane header
-│                                                   │
-│  2024-01-15 10:23:50 ERROR Connection refused    │
-│  2024-01-15 10:24:01 ERROR Timeout               │
-│  ...                                             │
-├─────────────────────────────────────────────────┤
-│  Ctrl+C/q quit | ↑↓ scroll | Tab switch pane     │ ← help bar
-└─────────────────────────────────────────────────┘
+multiout  [Running]                              ← title bar
+  Upper: raw  (47 lines)                          ← dimmed label (cyan when active)
+  2024-01-15 10:23:45 INFO  Server started
+  2024-01-15 10:23:46 INFO  Listening on :8080
+  ...
+────────────────────────────────────────────────── ← horizontal separator
+  Lower: grep ERROR  (12 lines)
+  2024-01-15 10:23:50 ERROR Connection refused
+  2024-01-15 10:24:01 ERROR Timeout
+  ...
+  q/Ctrl+C quit | Tab switch | ↑↓/PgUp/PgDn/mouse scroll | End bottom
 ```
+
+- Split panes use a horizontal `─` separator (no box borders).
+- Each pane has a 1-line label showing filter description and line count.
+- The active pane label is highlighted in cyan; inactive labels are dimmed.
 
 **Title bar states:**
 - While stdin is open: `[Running]`
@@ -97,20 +94,33 @@ If a filter subprocess fails (non-zero exit or stderr output):
 
 ### Interactions
 
-| Key | Action |
+| Input | Action |
 |---|---|
-| `Tab` | Switch active pane (highlighted border) |
+| `Tab` | Switch active pane (label highlighted cyan) |
 | `↑` / `↓` | Scroll active pane up/down by 1 line |
 | `PgUp` / `PgDn` | Scroll active pane by page |
 | `End` | Jump to bottom (resume auto-follow) |
+| Mouse scroll | Scroll the pane under the cursor by 3 lines |
 | `q` / `Ctrl+C` | Quit |
 
 ### Scroll Behavior
 
 - `scroll_offset = 0` means following latest output (auto-scroll on new lines)
 - Manual scroll sets `scroll_offset > 0`, stops auto-follow
+- When scrolled up, new lines arriving at the bottom do not shift the view — `scroll_offset` increments to keep the same content visible
+- Scroll offset is capped at `total - viewport_height` so the viewport never empties
+- When buffer fits entirely in the viewport, scrolling is disabled
 - `End` resets offset to 0, re-enables auto-follow
 - Each pane scrolls independently
+
+### ANSI Color Support
+
+Output lines are parsed for ANSI SGR escape sequences and rendered with ratatui styles:
+- 16 standard/bright foreground colours (`30-37`, `90-97`)
+- 256-colour palette (`38;5;N`)
+- Truecolor (`38;2;R;G;B`)
+- Bold modifier (`1`)
+- Reset (`0`)
 
 ### Full-Screen Mode
 
@@ -120,8 +130,12 @@ When neither `-u` nor `-l` is specified: single pane fills the terminal. No broa
 
 - `VecDeque<String>` with capacity 10_000 lines
 - FIFO eviction: new line at back pops front when full
-- `scroll_offset: usize` — 0 = tail, N = scrolled back N lines from tail
-- Thread-safe access via `Arc<RwLock<RingBuffer>>`
+- `scroll_offset: usize` — 0 = tail (follow latest), N = scrolled back N lines from tail
+- `scroll_up(amount, viewport_height)` — increase offset, clamped so viewport never empties
+- `scroll_down(amount)` — decrease offset, bottom at 0
+- `scroll_to_bottom()` — reset offset to 0
+- `push(line)` — add line; if scrolled up, increment offset to pin view position
+- Thread-safe access via `Arc<Mutex<RingBuffer>>`
 
 ## Dependencies (Cargo.toml)
 
@@ -136,7 +150,6 @@ When neither `-u` nor `-l` is specified: single pane fills the terminal. No broa
 
 - Resizable split ratio (fixed 50/50)
 - Interactive command editing in-app
-- Mouse scroll support
-- Syntax highlighting
 - Config file / custom themes
 - Multiple upper/lower panes (only 2)
+- Background colour (only foreground SGR codes are parsed; background codes like `48;5;N` are skipped)
