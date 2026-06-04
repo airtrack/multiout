@@ -9,12 +9,14 @@ use crossterm::execute;
 use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
 };
-use ratatui::backend::CrosstermBackend;
-use ratatui::layout::{Constraint, Direction, Layout, Rect};
-use ratatui::style::{Color, Modifier, Style, Stylize};
-use ratatui::text::{Line, Span};
-use ratatui::widgets::{Paragraph, Wrap};
-use ratatui::{Frame, Terminal};
+use ratatui::{
+    backend::CrosstermBackend,
+    layout::{Constraint, Direction, Layout, Rect},
+    style::{Color, Modifier, Style, Stylize},
+    text::{Line, Span},
+    widgets::{Paragraph, Wrap},
+    Frame, Terminal,
+};
 use tokio::sync::Mutex;
 
 use crate::app::{App, Mode, Pane};
@@ -204,8 +206,6 @@ fn scroll_active(app: &mut App, amount: usize, dir: ScrollDir) {
     }
 }
 
-// ---- rendering ----
-
 fn render(frame: &mut Frame, app: &mut App) {
     match app.mode {
         Mode::FullScreen => render_fullscreen(frame, app),
@@ -344,8 +344,6 @@ fn render_help(frame: &mut Frame, app: &App, area: Rect) {
     frame.render_widget(Paragraph::new(Line::from(spans)).style(style), area);
 }
 
-// ---- ANSI SGR parser ----
-
 fn parse_ansi_line(raw: &str) -> Line<'static> {
     if raw.is_empty() {
         return Line::default();
@@ -370,7 +368,6 @@ fn parse_ansi_line(raw: &str) -> Line<'static> {
                 if final_char == b'm' {
                     style = apply_sgr(params, style);
                 }
-                // Non-SGR sequences are ignored for simplicity.
             }
         } else {
             let text_start = pos;

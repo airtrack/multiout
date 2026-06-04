@@ -7,13 +7,13 @@ use tokio::sync::{broadcast, Mutex};
 
 use crate::ring_buffer::RingBuffer;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     FullScreen,
     Split,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pane {
     Upper,
     Lower,
