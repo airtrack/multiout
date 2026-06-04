@@ -394,35 +394,83 @@ fn apply_sgr(params: &str, current: Style) -> Style {
         return Style::reset();
     }
 
+    let nums: Vec<u8> = params.split(';').filter_map(|s| s.parse().ok()).collect();
     let mut style = current;
-    for num in params.split(';') {
-        let num: u8 = match num.parse() {
-            Ok(n) => n,
-            Err(_) => continue,
-        };
-        match num {
+    let mut i = 0;
+    while i < nums.len() {
+        match nums[i] {
             0 => style = Style::reset(),
             1 => style = style.add_modifier(Modifier::BOLD),
             22 => style = style.remove_modifier(Modifier::BOLD),
-            30 => style = style.fg(Color::Black),
-            31 => style = style.fg(Color::Red),
-            32 => style = style.fg(Color::Green),
-            33 => style = style.fg(Color::Yellow),
-            34 => style = style.fg(Color::Blue),
-            35 => style = style.fg(Color::Magenta),
-            36 => style = style.fg(Color::Cyan),
-            37 => style = style.fg(Color::White),
+            30..=37 => style = style.fg(basic_color(nums[i] - 30)),
+            38 => {
+                // Extended foreground: 38;5;N (256-color) or 38;2;R;G;B (truecolor)
+                if i + 2 < nums.len() && nums[i + 1] == 5 {
+                    style = style.fg(color_256(nums[i + 2]));
+                    i += 2;
+                } else if i + 4 < nums.len() && nums[i + 1] == 2 {
+                    style = style.fg(Color::Rgb(nums[i + 2], nums[i + 3], nums[i + 4]));
+                    i += 4;
+                }
+            }
             39 => style = style.fg(Color::Reset),
-            90 => style = style.fg(Color::Gray),
-            91 => style = style.fg(Color::LightRed),
-            92 => style = style.fg(Color::LightGreen),
-            93 => style = style.fg(Color::LightYellow),
-            94 => style = style.fg(Color::LightBlue),
-            95 => style = style.fg(Color::LightMagenta),
-            96 => style = style.fg(Color::LightCyan),
-            97 => style = style.fg(Color::White),
+            48 => {
+                // Extended background (same sub-codes as 38)
+                if i + 2 < nums.len() && nums[i + 1] == 5 {
+                    i += 2; // skip silently for now
+                } else if i + 4 < nums.len() && nums[i + 1] == 2 {
+                    i += 4;
+                }
+            }
+            90..=97 => style = style.fg(bright_color(nums[i] - 90)),
             _ => {}
         }
+        i += 1;
     }
     style
+}
+
+fn basic_color(code: u8) -> Color {
+    match code {
+        0 => Color::Black,
+        1 => Color::Red,
+        2 => Color::Green,
+        3 => Color::Yellow,
+        4 => Color::Blue,
+        5 => Color::Magenta,
+        6 => Color::Cyan,
+        7 => Color::White,
+        _ => Color::Reset,
+    }
+}
+
+fn bright_color(code: u8) -> Color {
+    match code {
+        0 => Color::Gray,
+        1 => Color::LightRed,
+        2 => Color::LightGreen,
+        3 => Color::LightYellow,
+        4 => Color::LightBlue,
+        5 => Color::LightMagenta,
+        6 => Color::LightCyan,
+        7 => Color::White,
+        _ => Color::Reset,
+    }
+}
+
+fn color_256(code: u8) -> Color {
+    match code {
+        0..=7 => basic_color(code),
+        8..=15 => bright_color(code - 8),
+        16..=231 => {
+            // 216-colour cube
+            let n = code - 16;
+            Color::Rgb((n / 36) * 51, ((n / 6) % 6) * 51, (n % 6) * 51)
+        }
+        232..=255 => {
+            // 24-step grayscale
+            let g = (code - 232) * 11;
+            Color::Rgb(g, g, g)
+        }
+    }
 }
