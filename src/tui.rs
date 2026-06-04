@@ -1,14 +1,20 @@
+use std::io::{self, stdout};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
+use crossterm::execute;
+use crossterm::terminal::{
+    disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
+};
+use ratatui::backend::CrosstermBackend;
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Style, Stylize},
     text::{Line, Span},
     widgets::{Block, Borders, Paragraph},
-    Frame,
+    Frame, Terminal,
 };
 use tokio::sync::Mutex;
 
@@ -26,9 +32,17 @@ pub fn run_tui(
     upper_error: Arc<Mutex<Option<String>>>,
     lower_error: Arc<Mutex<Option<String>>>,
 ) -> anyhow::Result<()> {
-    let mut terminal = ratatui::init();
+    enable_raw_mode()?;
+    let mut stdout = stdout();
+    execute!(stdout, EnterAlternateScreen)?;
+    let backend = CrosstermBackend::new(stdout);
+    let mut terminal = Terminal::new(backend)?;
+
     let result = run_loop(&mut terminal, &mut app, stdin_done, upper_error, lower_error);
-    ratatui::restore();
+
+    disable_raw_mode()?;
+    execute!(io::stdout(), LeaveAlternateScreen)?;
+
     result
 }
 

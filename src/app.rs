@@ -52,6 +52,9 @@ impl App {
     }
 
     pub fn active_buffer(&self) -> &Arc<Mutex<RingBuffer>> {
+        if self.mode == Mode::FullScreen {
+            return &self.upper_buffer;
+        }
         match self.active_pane {
             Pane::Upper => &self.upper_buffer,
             Pane::Lower => &self.lower_buffer,
