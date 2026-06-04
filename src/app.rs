@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use ratatui::layout::Rect;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::{broadcast, Mutex};
@@ -28,6 +29,8 @@ pub struct App {
     pub lower_label: String,
     pub upper_error: Option<String>,
     pub lower_error: Option<String>,
+    pub upper_area: Rect,
+    pub lower_area: Rect,
 }
 
 impl App {
@@ -48,6 +51,8 @@ impl App {
             lower_label,
             upper_error: None,
             lower_error: None,
+            upper_area: Rect::default(),
+            lower_area: Rect::default(),
         }
     }
 
