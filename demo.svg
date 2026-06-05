@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 300">
+  <rect fill="#1a1a2e" width="800" height="300"/>
+  <text fill="#f1c40f" x="10" y="18" font-family="monospace" font-size="13">multiout [Running]</text>
+  <text fill="#666" x="10" y="38" font-family="monospace" font-size="13"> Upper: raw (2,847 lines)</text>
+  <text fill="#2ecc71" x="10" y="56" font-family="monospace" font-size="13">2024-01-15 10:23:45 INFO Server started</text>
+  <text fill="#fff" x="10" y="74" font-family="monospace" font-size="13">2024-01-15 10:23:46 INFO Listening on :8080</text>
+  <text fill="#fff" x="10" y="92" font-family="monospace" font-size="13">2024-01-15 10:23:47 DEBUG Accepting connections</text>
+  <text fill="#fff" x="10" y="110" font-family="monospace" font-size="13">2024-01-15 10:23:48 WARN Connection pool 80% full</text>
+  <text fill="#e74c3c" x="10" y="128" font-family="monospace" font-size="13">2024-01-15 10:23:50 ERROR Connection refused</text>
+  <text fill="#fff" x="10" y="146" font-family="monospace" font-size="13">2024-01-15 10:23:51 INFO Retrying in 5s</text>
+  <line stroke="#444" x1="0" y1="156" x2="800" y2="156"/>
+  <text fill="#00bcd4" x="10" y="174" font-family="monospace" font-size="13"> Lower: grep ERROR (12 lines)</text>
+  <text fill="#e74c3c" x="10" y="192" font-family="monospace" font-size="13">2024-01-15 10:23:50 ERROR Connection refused</text>
+  <text fill="#e74c3c" x="10" y="210" font-family="monospace" font-size="13">2024-01-15 10:24:01 ERROR Timeout</text>
+  <text fill="#e74c3c" x="10" y="228" font-family="monospace" font-size="13">2024-01-15 10:24:15 ERROR TLS handshake failed</text>
+  <text fill="#666" x="10" y="278" font-family="monospace" font-size="12">q/Ctrl+C quit | Tab switch | arrow/mouse scroll | End bottom</text>
+</svg>
